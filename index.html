@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>PUBG 전황 보드 v2 — 킬로그 &amp; 팀 추적</title>
+<style>
+:root{
+  --bg:#0f1115; --card:#181b21; --card2:#1f232c; --line:#2a2f3a;
+  --yellow:#f2a900; --text:#f2f4f8; --muted:#9aa3b2; --red:#e5484d;
+  --green:#3fb96b; --orange:#f08c00; --blue:#4c8dff;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
+  font-family:"Pretendard","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif}
+button{font-family:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card2);
+  color:var(--text);border-radius:10px;padding:10px 14px;font-size:15px;font-weight:600}
+button:active{transform:scale(.97)}
+button.primary{background:var(--yellow);color:#141414;border-color:var(--yellow)}
+button.danger{background:#3a1d1f;border-color:#6e2b2f;color:#ff9a9d}
+button.on{background:var(--yellow);color:#141414;border-color:var(--yellow)}
+input,select{font-family:inherit;background:#10131a;color:var(--text);border:1px solid var(--line);
+  border-radius:8px;padding:9px 10px;font-size:15px}
+header{position:sticky;top:0;z-index:30;background:rgba(15,17,21,.96);border-bottom:2px solid var(--yellow);
+  padding:10px 14px;backdrop-filter:blur(6px)}
+.hrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h1{font-size:19px;margin:0 6px 0 0;letter-spacing:.5px}
+h1 .y{color:var(--yellow)}
+.badge{font-size:12px;padding:4px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.badge.server{color:#7ee2a3;border-color:#2c5c3e}
+.badge.local{color:#ffd27a;border-color:#6b5518}
+.spacer{flex:1}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:10px 16px;background:transparent}
+.seg button.on{background:var(--yellow);color:#141414}
+#dash{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-width:118px}
+.stat .lab{font-size:12px;color:var(--muted)}
+.stat .val{font-size:26px;font-weight:800;line-height:1.15}
+.stat .val small{font-size:14px;color:var(--muted);font-weight:600}
+.stat.comp{flex:1;min-width:230px}
+.stat.comp .val{font-size:19px;color:var(--yellow)}
+.pm{display:inline-flex;gap:4px;vertical-align:middle;margin-left:8px}
+.pm button{padding:2px 12px;font-size:18px;border-radius:8px}
+main{display:grid;grid-template-columns:1fr 320px;gap:14px;padding:14px;align-items:start}
+#teams{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px}
+.team{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px;position:relative}
+.team.sel{border-color:var(--yellow);box-shadow:0 0 0 2px rgba(242,169,0,.35)}
+.team.ours{border-color:var(--blue)}
+.team.ours.sel{border-color:var(--yellow)}
+.team.elim{opacity:.38}
+.team .thead{display:flex;align-items:center;gap:6px}
+.team .tno{font-size:20px;font-weight:800}
+.team .oursTag{background:var(--blue);color:#fff;font-size:11px;font-weight:800;
+  padding:2px 8px;border-radius:999px}
+.team .elimTag{background:var(--red);color:#fff;font-size:11px;font-weight:800;
+  padding:2px 8px;border-radius:999px}
+.team .aliveCnt{margin-left:auto;font-size:13px;color:var(--muted);font-weight:700}
+.players{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:9px 0}
+.player{height:56px;border-radius:10px;border:2px solid var(--line);background:#10131a;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px}
+.player .ic{font-size:20px;line-height:1}
+.player .st{font-size:11px;font-weight:700}
+.player .tm{font-size:11px;color:var(--orange);font-weight:800;min-height:13px}
+.player.alive{border-color:#2c5c3e}.player.alive .st{color:#7ee2a3}
+.player.knocked{border-color:var(--orange);background:#2b1f0d}.player.knocked .st{color:#ffb84d}
+.player.dead{border-color:#4a2326;opacity:.55}.player.dead .st{color:#ff9a9d}
+.player.unknown{border-style:dashed}.player.unknown .st{color:var(--muted)}
+.team .memo{width:100%;font-size:13px;padding:7px 9px}
+.team .tbtns{display:flex;gap:6px;margin-top:8px}
+.team .tbtns button{flex:1;padding:9px 4px;font-size:13px}
+aside{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;
+  position:sticky;top:150px;max-height:calc(100vh - 170px);display:flex;flex-direction:column}
+aside h2{font-size:15px;margin:0 0 8px}
+#log{overflow-y:auto;font-size:13.5px;line-height:1.45}
+#log .li{padding:6px 2px;border-bottom:1px solid #22262f}
+#log .lt{color:var(--yellow);font-weight:700;font-size:12px;margin-right:6px}
+#actionBar{display:none}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:60;display:none;
+  align-items:center;justify-content:center;padding:16px}
+.modal.open{display:flex}
+.sheet{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;
+  max-width:520px;width:100%;max-height:88vh;overflow-y:auto}
+.sheet h2{margin:0 0 12px;font-size:18px}
+.krow{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #22262f}
+.krow .klab{flex:1;font-size:15px}
+.kbtn{min-width:96px;text-align:center;font-family:ui-monospace,monospace}
+.kbtn.listening{background:var(--yellow);color:#141414}
+.warn{color:#ff9a9d;font-size:13px;min-height:18px;margin-top:8px}
+.srow{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.srow button{flex:1}
+.hint{color:var(--muted);font-size:13px;line-height:1.5}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#232833;
+  border:1px solid var(--yellow);color:var(--text);padding:10px 18px;border-radius:999px;
+  font-weight:700;z-index:80;display:none;max-width:92vw;text-align:center}
+/* ===== 아이패드 레이아웃 ===== */
+body.ipad main{grid-template-columns:1fr;padding-bottom:110px}
+body.ipad #teams{grid-template-columns:repeat(3,1fr);gap:12px}
+body.ipad .player{height:72px}
+body.ipad .player .ic{font-size:26px}
+body.ipad .team .tbtns button{padding:14px 4px;font-size:15px;min-height:56px}
+body.ipad button{min-height:52px}
+body.ipad aside{position:static;max-height:none}
+body.ipad #actionBar{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:40;gap:8px;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(18,20,26,.97);
+  border-top:2px solid var(--yellow)}
+#actionBar button{flex:1;min-height:60px;font-size:16px;font-weight:800}
+#actionBar .selLab{flex:0 0 auto;display:flex;align-items:center;font-weight:800;color:var(--yellow);
+  padding:0 4px;font-size:16px}
+@media (max-width:760px){
+  body.ipad #teams{grid-template-columns:repeat(2,1fr)}
+  main{grid-template-columns:1fr}
+  aside{position:static;max-height:none}
+  .stat{min-width:96px}.stat .val{font-size:21px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hrow">
+    <h1>PUBG <span class="y">전황 보드</span> v2</h1>
+    <span class="badge local" id="modeBadge">연결 중…</span>
+    <span class="badge" id="roomBadge">방 ----</span>
+    <span class="badge" id="presenceBadge" style="display:none">접속 1명</span>
+    <div class="spacer"></div>
+    <div class="seg" role="group" aria-label="게임 모드">
+      <button id="modeNormal">일반 100명</button>
+      <button id="modeRanked">경쟁 64명</button>
+    </div>
+    <div class="seg" role="group" aria-label="레이아웃">
+      <button id="layPc">PC</button>
+      <button id="layIpad">아이패드</button>
+    </div>
+    <button id="btnRoom">방 코드</button>
+    <button id="btnCopy">링크 복사</button>
+    <button id="btnUndo">↩ Undo</button>
+    <button id="btnSound">🔊</button>
+    <button id="btnWake">화면 유지</button>
+    <button id="btnSettings">⚙ 단축키</button>
+    <button id="btnReset" class="danger">게임 리셋</button>
+  </div>
+  <div id="dash">
+    <div class="stat"><div class="lab">전체 생존 인원</div>
+      <div class="val"><span id="dTotal">100</span><span class="pm">
+        <button id="totalMinus" aria-label="전체 생존 감소">−</button>
+        <button id="totalPlus" aria-label="전체 생존 증가">+</button></span></div></div>
+    <div class="stat"><div class="lab">남은 팀</div>
+      <div class="val"><span id="dTeams">25</span><small> 팀</small></div></div>
+    <div class="stat"><div class="lab">우리 팀 생존</div>
+      <div class="val"><span id="dOurs">4</span><small id="dOursNo"> 명</small></div></div>
+    <div class="stat"><div class="lab">확인된 생존 적</div>
+      <div class="val"><span id="dEnemy">96</span><small> 명</small></div></div>
+    <div class="stat comp"><div class="lab">추정 구도</div>
+      <div class="val" id="dComp">-</div></div>
+  </div>
+</header>
+
+<main>
+  <section id="teams" aria-label="팀 목록"></section>
+  <aside>
+    <h2>📜 전황 로그</h2>
+    <div id="log"></div>
+  </aside>
+</main>
+
+<div id="actionBar">
+  <div class="selLab" id="abSel">1번팀</div>
+  <button id="abKnock">🟠 기절</button>
+  <button id="abDead">💀 사망</button>
+  <button id="abRevive">💚 부활</button>
+  <button id="abElim" class="danger">팀 삭제</button>
+  <button id="abUndo">↩</button>
+</div>
+
+<!-- 설정 모달 -->
+<div class="modal" id="settingsModal">
+  <div class="sheet">
+    <h2>⚙ 단축키 설정</h2>
+    <p class="hint">키 버튼을 누른 뒤 원하는 키를 입력하세요. 이 기기에 저장됩니다.
+      입력 칸(메모 등)에 타이핑 중일 때는 단축키가 동작하지 않습니다.</p>
+    <div id="keyList"></div>
+    <div class="warn" id="keyWarn"></div>
+    <div class="krow"><div class="klab">기절 소생 예상 시간</div>
+      <select id="reviveSel"><option value="15">15초</option>
+      <option value="20">20초</option><option value="30">30초</option></select></div>
+    <div class="srow">
+      <button id="btnKeyReset">기본값 복원</button>
+      <button id="btnSettingsClose" class="primary">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- 확인 모달 -->
+<div class="modal" id="confirmModal">
+  <div class="sheet">
+    <h2 id="confirmTitle">확인</h2>
+    <p class="hint" id="confirmText"></p>
+    <div class="srow">
+      <button id="confirmNo">취소</button>
+      <button id="confirmYes" class="danger">실행</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   PUBG 전황 보드 v2
+   - 서버(http/https)에서 열리면 WebSocket 실시간 동기화
+   - 파일(file://)로 열면 localStorage + BroadcastChannel 로컬 동기화
+   ============================================================ */
+
+/*PURE-START — DOM 없는 순수 로직 (headless 테스트 대상)*/
+var MODES = { normal:{label:"일반", players:100, teams:25},
+              ranked:{label:"경쟁", players:64,  teams:16} };
+var STATUS_CYCLE = ["alive","knocked","dead","unknown"];
+var STATUS_LABEL = {alive:"생존", knocked:"기절", dead:"사망", unknown:"미확인"};
+var STATUS_ICON  = {alive:"🟢", knocked:"🟠", dead:"💀", unknown:"❔"};
+
+function makeTeams(count){
+  var teams=[];
+  for(var i=1;i<=count;i++){
+    teams.push({ n:i, memo:"", eliminated:false, prev:null,
+      players:[0,1,2,3].map(function(){return {s:"alive", knockedAt:0};}) });
+  }
+  return teams;
+}
+function createState(mode){
+  var m = MODES[mode] || MODES.normal;
+  return { mode:mode, totalAlive:m.players, ourTeam:1, reviveSec:20,
+           teams:makeTeams(m.teams), log:[], rev:0 };
+}
+function cycleStatus(s){
+  var i = STATUS_CYCLE.indexOf(s);
+  return STATUS_CYCLE[(i+1)%STATUS_CYCLE.length];
+}
+function teamAliveCount(team){
+  return team.players.filter(function(p){return p.s==="alive"||p.s==="knocked";}).length;
+}
+function composition(state){
+  var remaining=0, ours=0, enemy=0;
+  state.teams.forEach(function(t){
+    if(!t.eliminated) remaining++;
+    if(t.n===state.ourTeam) ours += teamAliveCount(t);
+    else if(!t.eliminated) enemy += teamAliveCount(t);
+  });
+  var unknown = Math.max(0, state.totalAlive - ours - enemy);
+  return { remainingTeams:remaining, ours:ours, enemy:enemy, unknown:unknown };
+}
+function eliminateTeam(team){
+  team.prev = team.players.map(function(p){return {s:p.s, knockedAt:p.knockedAt};});
+  team.eliminated = true;
+  team.players.forEach(function(p){ p.s="dead"; p.knockedAt=0; });
+}
+function restoreTeam(team){
+  team.eliminated = false;
+  if(team.prev){
+    team.players = team.prev.map(function(p){return {s:p.s, knockedAt:p.knockedAt};});
+    team.prev = null;
+  }else{
+    team.players.forEach(function(p){ p.s="alive"; p.knockedAt=0; });
+  }
+}
+/* 액션 적용: knock=첫 생존자 기절, dead=첫 기절자(없으면 생존자) 사망,
+   revive=첫 기절/사망/미확인자 생존. 성공 시 플레이어 인덱스, 실패 시 -1 */
+function applyTeamAction(team, action, now){
+  var idx=-1, i;
+  if(action==="knock"){
+    for(i=0;i<4;i++) if(team.players[i].s==="alive"){idx=i;break;}
+    if(idx>=0){ team.players[idx].s="knocked"; team.players[idx].knockedAt=now; }
+  }else if(action==="dead"){
+    for(i=0;i<4;i++) if(team.players[i].s==="knocked"){idx=i;break;}
+    if(idx<0) for(i=0;i<4;i++) if(team.players[i].s==="alive"){idx=i;break;}
+    if(idx>=0){ team.players[idx].s="dead"; team.players[idx].knockedAt=0; }
+  }else if(action==="revive"){
+    for(i=0;i<4;i++) if(team.players[i].s!=="alive"){idx=i;break;}
+    if(idx>=0){ team.players[idx].s="alive"; team.players[idx].knockedAt=0; }
+  }
+  return idx;
+}
+var KEY_ACTIONS = [
+  {id:"prevTeam", label:"이전 팀 선택",        def:"a"},
+  {id:"nextTeam", label:"다음 팀 선택",        def:"d"},
+  {id:"knock",    label:"선택 팀원 기절",      def:"q"},
+  {id:"dead",     label:"선택 팀원 사망",      def:"w"},
+  {id:"revive",   label:"선택 팀원 부활/생존", def:"e"},
+  {id:"eliminate",label:"선택 팀 삭제(탈락)",  def:"x"},
+  {id:"undo",     label:"실행 취소 (Undo)",    def:"z"},
+  {id:"alivePlus",label:"전체 생존 +1",        def:"="},
+  {id:"aliveMinus",label:"전체 생존 −1",       def:"-"}
+];
+function defaultKeybinds(){
+  var kb={}; KEY_ACTIONS.forEach(function(a){kb[a.id]=a.def;}); return kb;
+}
+/* 중복 검사: 같은 키를 쓰는 다른 액션 id 반환, 없으면 null */
+function keyConflict(kb, actionId, key){
+  for(var id in kb){ if(id!==actionId && kb[id]===key) return id; }
+  return null;
+}
+function relTime(ts, now){
+  var s = Math.max(0, Math.floor((now-ts)/1000));
+  if(s<5) return "방금";
+  if(s<60) return s+"초 전";
+  var m=Math.floor(s/60), r=s%60;
+  if(m<60) return r? (m+"분 "+r+"초 전") : (m+"분 전");
+  return Math.floor(m/60)+"시간 "+(m%60)+"분 전";
+}
+function normalizeState(raw){
+  if(!raw || typeof raw!=="object") return null;
+  var mode = MODES[raw.mode] ? raw.mode : "normal";
+  var st = createState(mode);
+  if(typeof raw.totalAlive==="number") st.totalAlive=Math.max(0,Math.min(100,raw.totalAlive|0));
+  if(typeof raw.ourTeam==="number") st.ourTeam=Math.max(1,Math.min(st.teams.length,raw.ourTeam|0));
+  if([15,20,30].indexOf(raw.reviveSec)>=0) st.reviveSec=raw.reviveSec;
+  if(Array.isArray(raw.teams)){
+    raw.teams.forEach(function(rt,i){
+      if(i>=st.teams.length || !rt) return;
+      var t=st.teams[i];
+      if(typeof rt.memo==="string") t.memo=rt.memo.slice(0,60);
+      t.eliminated=!!rt.eliminated;
+      if(Array.isArray(rt.players)) rt.players.forEach(function(rp,j){
+        if(j<4 && rp && STATUS_CYCLE.indexOf(rp.s)>=0){
+          t.players[j].s=rp.s;
+          t.players[j].knockedAt=typeof rp.knockedAt==="number"?rp.knockedAt:0;
+        }
+      });
+      if(Array.isArray(rt.prev)) t.prev=rt.prev;
+    });
+  }
+  if(Array.isArray(raw.log)) st.log=raw.log.filter(function(l){
+    return l && typeof l.t==="number" && typeof l.text==="string";
+  }).slice(-200);
+  if(typeof raw.rev==="number") st.rev=raw.rev;
+  return st;
+}
+/*PURE-END*/
+
+/* ---------- 방 코드 / 로컬 설정 ---------- */
+var params = new URLSearchParams(location.search);
+var room = (params.get("room")||"").toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);
+if(!room){
+  room = localStorage.getItem("pubgBoardRoom") || "";
+  if(!room || room.length<4){
+    room = Array.from({length:4},function(){
+      return "ABCDEFGHJKMNPQRSTUVWXYZ23456789"[Math.floor(Math.random()*31)];}).join("");
+  }
+  try{ history.replaceState(null,"","?room="+room); }catch(e){}
+}
+localStorage.setItem("pubgBoardRoom", room);
+var LS_STATE = "pubgBoardV2:"+room;
+var LS_KEYS  = "pubgBoardKeys";
+var LS_LAYOUT= "pubgBoardLayout";
+var LS_SOUND = "pubgBoardSound";
+
+var keybinds = defaultKeybinds();
+try{
+  var savedKb = JSON.parse(localStorage.getItem(LS_KEYS)||"null");
+  if(savedKb) KEY_ACTIONS.forEach(function(a){
+    if(typeof savedKb[a.id]==="string" && savedKb[a.id]) keybinds[a.id]=savedKb[a.id];
+  });
+}catch(e){}
+
+var state = null;
+try{ state = normalizeState(JSON.parse(localStorage.getItem(LS_STATE)||"null")); }catch(e){}
+if(!state) state = createState("normal");
+
+var selected = state.ourTeam;         // 선택 팀 번호 (이 기기 로컬)
+var historyStack = [];                // Undo 스냅샷
+var soundOn = localStorage.getItem(LS_SOUND)!=="0";
+var alertedKnock = {};                // 소생 타이머 종료 알림 중복 방지
+
+/* ---------- 동기화 계층 ----------
+   서버 모드: WebSocket으로 방 상태 공유 (server/server.js)
+   로컬 모드: localStorage + BroadcastChannel (같은 기기 탭끼리) */
+var syncMode = "local";               // "server" | "local"
+var ws = null, wsReady=false, sendTimer=null;
+var bc = ("BroadcastChannel" in window) ? new BroadcastChannel("pubgBoardV2:"+room) : null;
+
+function persistLocal(){
+  try{ localStorage.setItem(LS_STATE, JSON.stringify(state)); }catch(e){}
+}
+function broadcast(){
+  persistLocal();
+  if(syncMode==="server" && wsReady){
+    clearTimeout(sendTimer);
+    sendTimer=setTimeout(function(){
+      try{ ws.send(JSON.stringify({type:"set", state:state})); }catch(e){}
+    },60);
+  }else if(bc){
+    try{ bc.postMessage({type:"set", state:state}); }catch(e){}
+  }
+}
+function applyRemote(remote){
+  var st = normalizeState(remote);
+  if(!st) return;
+  state = st;
+  if(selected>state.teams.length) selected=state.teams.length;
+  persistLocal(); render();
+}
+if(bc) bc.onmessage=function(ev){
+  if(syncMode!=="server" && ev.data && ev.data.type==="set") applyRemote(ev.data.state);
+};
+window.addEventListener("storage",function(ev){
+  if(syncMode!=="server" && ev.key===LS_STATE && ev.newValue){
+    try{ applyRemote(JSON.parse(ev.newValue)); }catch(e){}
+  }
+});
+function setBadge(){
+  var b=document.getElementById("modeBadge");
+  if(syncMode==="server"){ b.textContent="🟢 서버 동기화 중"; b.className="badge server"; }
+  else{ b.textContent="🟡 로컬 모드 (같은 기기 탭만 동기화)"; b.className="badge local"; }
+  document.getElementById("roomBadge").textContent="방 "+room;
+}
+function connectServer(){
+  if(location.protocol!=="http:" && location.protocol!=="https:"){ setBadge(); return; }
+  var proto = location.protocol==="https:" ? "wss://" : "ws://";
+  try{ ws = new WebSocket(proto+location.host+"/ws?room="+encodeURIComponent(room)); }
+  catch(e){ setBadge(); return; }
+  var opened=false;
+  ws.onopen=function(){ opened=true; wsReady=true; syncMode="server"; setBadge(); };
+  ws.onmessage=function(ev){
+    var msg; try{ msg=JSON.parse(ev.data); }catch(e){ return; }
+    if(msg.type==="state") applyRemote(msg.state);
+    else if(msg.type==="empty"){ broadcast(); }       // 방이 비어있으면 내 상태를 올림
+    else if(msg.type==="presence"){
+      var p=document.getElementById("presenceBadge");
+      p.style.display=""; p.textContent="접속 "+msg.count+"명";
+    }
+  };
+  ws.onclose=function(){
+    wsReady=false;
+    if(syncMode==="server"){ syncMode="local"; setBadge();
+      toast("서버 연결 끊김 — 로컬 모드로 전환"); }
+    setTimeout(connectServer, 4000);                  // 자동 재연결
+  };
+  ws.onerror=function(){ try{ws.close();}catch(e){} };
+  setTimeout(function(){ if(!opened){ try{ws.close();}catch(e){} } }, 3500);
+}
+
+/* ---------- 사운드 ---------- */
+var audioCtx=null;
+function beep(freq,dur,type){
+  if(!soundOn) return;
+  try{
+    audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+    var o=audioCtx.createOscillator(), g=audioCtx.createGain();
+    o.type=type||"sine"; o.frequency.value=freq;
+    g.gain.setValueAtTime(.14,audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+dur);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime+dur);
+  }catch(e){}
+}
+var SFX={ knock:function(){beep(520,.15,"triangle");},
+          dead:function(){beep(190,.3,"sawtooth");},
+          revive:function(){beep(760,.15); setTimeout(function(){beep(990,.15);},110);},
+          elim:function(){beep(140,.45,"sawtooth");},
+          click:function(){beep(880,.06);} };
+
+/* ---------- 상태 변경 공통 ---------- */
+function snapshot(){
+  historyStack.push(JSON.stringify(state));
+  if(historyStack.length>60) historyStack.shift();
+}
+function addLog(text){ state.log.push({t:Date.now(), text:text}); 
+  if(state.log.length>200) state.log=state.log.slice(-200); }
+function commit(logText){
+  if(logText) addLog(logText);
+  state.rev++;
+  broadcast(); render();
+}
+function undo(){
+  var prev=historyStack.pop();
+  if(!prev){ toast("되돌릴 기록이 없어요"); return; }
+  state=normalizeState(JSON.parse(prev))||state;
+  addLog("↩ 실행 취소"); state.rev++; broadcast(); render();
+  toast("실행 취소 완료");
+}
+function teamByNo(n){ return state.teams[n-1]; }
+
+/* ---------- 액션 ---------- */
+function doPlayerCycle(teamNo, idx){
+  var t=teamByNo(teamNo); if(!t||t.eliminated) return;
+  snapshot(); selected=teamNo;
+  var p=t.players[idx];
+  p.s=cycleStatus(p.s);
+  p.knockedAt = (p.s==="knocked") ? Date.now() : 0;
+  if(SFX[p.s]) SFX[p.s]();
+  commit(teamNo+"번팀 "+(idx+1)+"번 "+STATUS_LABEL[p.s]);
+}
+function doTeamAction(action){
+  var t=teamByNo(selected); if(!t||t.eliminated){ toast(selected+"번팀은 탈락 상태예요"); return; }
+  snapshot();
+  var idx=applyTeamAction(t, action, Date.now());
+  if(idx<0){ historyStack.pop(); toast("적용할 팀원이 없어요"); return; }
+  SFX[action]();
+  commit(selected+"번팀 "+(idx+1)+"번 "+
+    (action==="knock"?"기절":action==="dead"?"사망":"부활/생존"));
+}
+function doEliminate(teamNo){
+  var t=teamByNo(teamNo); if(!t) return;
+  snapshot(); selected=teamNo;
+  if(t.eliminated){ restoreTeam(t); SFX.revive(); commit(teamNo+"번팀 복구"); }
+  else{ eliminateTeam(t); SFX.elim(); commit("❌ "+teamNo+"번팀 탈락 (삭제)"); }
+}
+function doSetOurTeam(teamNo){
+  snapshot(); state.ourTeam=teamNo; selected=teamNo;
+  commit("우리 팀 = "+teamNo+"번팀");
+}
+function doTotal(delta){
+  snapshot();
+  state.totalAlive=Math.max(0,Math.min(100,state.totalAlive+delta));
+  commit("전체 생존 "+state.totalAlive+"명");
+}
+function doMode(mode){
+  if(state.mode===mode) return;
+  confirmBox(MODES[mode].label+" 모드로 전환",
+    MODES[mode].label+" 모드("+MODES[mode].players+"명 · "+MODES[mode].teams+
+    "팀)로 바꾸면 현재 팀 상태가 초기화됩니다.",
+    function(){
+      snapshot();
+      var keepOur=Math.min(state.ourTeam, MODES[mode].teams);
+      state=createState(mode); state.ourTeam=keepOur; selected=keepOur;
+      commit(MODES[mode].label+" 모드 시작 ("+MODES[mode].players+"명)");
+    });
+}
+function doReset(){
+  confirmBox("게임 리셋","모든 팀 상태와 로그를 초기화하고 다음 판을 시작할까요?",
+    function(){
+      snapshot();
+      var mode=state.mode, our=state.ourTeam;
+      state=createState(mode); state.ourTeam=our; selected=our;
+      alertedKnock={};
+      commit("🔄 새 게임 시작 ("+MODES[mode].label+")");
+    });
+}
+function moveSelection(dir){
+  selected=Math.max(1,Math.min(state.teams.length,selected+dir));
+  render();
+  var el=document.getElementById("team-"+selected);
+  if(el) el.scrollIntoView({block:"nearest",behavior:"smooth"});
+}
+
+/* ---------- 렌더링 ---------- */
+var $=function(id){return document.getElementById(id);};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+
+function render(){
+  var c=composition(state);
+  $("dTotal").textContent=state.totalAlive;
+  $("dTeams").textContent=c.remainingTeams;
+  $("dOurs").textContent=c.ours;
+  $("dOursNo").textContent=" 명 ("+state.ourTeam+"번팀)";
+  $("dEnemy").textContent=c.enemy;
+  $("dComp").textContent=c.ours+"(우리) : 적 "+c.enemy+"명 / "+Math.max(0,c.remainingTeams-1)+
+    "팀 : 미상 "+c.unknown+"명";
+  $("modeNormal").className = state.mode==="normal"?"on":"";
+  $("modeRanked").className = state.mode==="ranked"?"on":"";
+  $("abSel").textContent=selected+"번팀";
+  $("reviveSel").value=String(state.reviveSec);
+
+  var html="";
+  state.teams.forEach(function(t){
+    var cls="team"+(t.n===selected?" sel":"")+(t.n===state.ourTeam?" ours":"")+
+            (t.eliminated?" elim":"");
+    html+='<div class="'+cls+'" id="team-'+t.n+'" data-team="'+t.n+'">';
+    html+='<div class="thead"><span class="tno">'+t.n+'번팀</span>';
+    if(t.n===state.ourTeam) html+='<span class="oursTag">우리 팀</span>';
+    if(t.eliminated) html+='<span class="elimTag">탈락</span>';
+    html+='<span class="aliveCnt">생존 '+teamAliveCount(t)+'/4</span></div>';
+    html+='<div class="players">';
+    t.players.forEach(function(p,i){
+      html+='<button class="player '+p.s+'" data-act="player" data-team="'+t.n+
+        '" data-idx="'+i+'" aria-label="'+t.n+'번팀 '+(i+1)+'번 '+STATUS_LABEL[p.s]+'">'+
+        '<span class="ic">'+STATUS_ICON[p.s]+'</span>'+
+        '<span class="st">'+STATUS_LABEL[p.s]+'</span>'+
+        '<span class="tm" data-knock="'+t.n+'-'+i+'"></span></button>';
+    });
+    html+='</div>';
+    html+='<input class="memo" data-memo="'+t.n+'" placeholder="메모 (예: 길리슈트, 파란 다시아)" value="'+
+      esc(t.memo)+'" maxlength="60">';
+    html+='<div class="tbtns">';
+    if(t.n!==state.ourTeam)
+      html+='<button data-act="ours" data-team="'+t.n+'">우리 팀으로</button>';
+    html+= t.eliminated
+      ? '<button data-act="elim" data-team="'+t.n+'">복구</button>'
+      : '<button data-act="elim" data-team="'+t.n+'" class="danger">팀 삭제</button>';
+    html+='</div></div>';
+  });
+  $("teams").innerHTML=html;
+  renderLog(); tickKnockTimers();
+}
+function renderLog(){
+  var now=Date.now(), items=state.log.slice(-60).reverse();
+  $("log").innerHTML = items.length ? items.map(function(l){
+    return '<div class="li"><span class="lt">'+relTime(l.t,now)+'</span>'+esc(l.text)+'</div>';
+  }).join("") : '<div class="li hint">아직 기록이 없어요. 팀원을 눌러 상태를 바꿔보세요.</div>';
+}
+function tickKnockTimers(){
+  var now=Date.now();
+  state.teams.forEach(function(t){
+    t.players.forEach(function(p,i){
+      var el=document.querySelector('[data-knock="'+t.n+'-'+i+'"]');
+      if(!el) return;
+      if(p.s==="knocked" && p.knockedAt){
+        var left=state.reviveSec-Math.floor((now-p.knockedAt)/1000);
+        el.textContent = left>0 ? "소생 "+left+"초" : "소생 예상 지남";
+        var key=t.n+"-"+i+"-"+p.knockedAt;
+        if(left<=0 && !alertedKnock[key]){ alertedKnock[key]=1; beep(1180,.25); }
+      }else el.textContent="";
+    });
+  });
+}
+setInterval(function(){ tickKnockTimers(); renderLog(); },1000);
+
+/* ---------- 이벤트 ---------- */
+$("teams").addEventListener("click",function(ev){
+  var btn=ev.target.closest("[data-act]");
+  var card=ev.target.closest(".team");
+  if(card && !ev.target.closest(".memo")){ selected=+card.dataset.team; }
+  if(!btn){ if(card) render(); return; }
+  var n=+btn.dataset.team;
+  if(btn.dataset.act==="player") doPlayerCycle(n,+btn.dataset.idx);
+  else if(btn.dataset.act==="elim") doEliminate(n);
+  else if(btn.dataset.act==="ours") doSetOurTeam(n);
+});
+$("teams").addEventListener("change",function(ev){
+  var inp=ev.target.closest("[data-memo]"); if(!inp) return;
+  var t=teamByNo(+inp.dataset.memo); if(!t) return;
+  snapshot(); t.memo=inp.value.trim();
+  commit(t.n+"번팀 메모: "+(t.memo||"(삭제)"));
+});
+$("totalPlus").onclick=function(){doTotal(1);};
+$("totalMinus").onclick=function(){doTotal(-1);};
+$("modeNormal").onclick=function(){doMode("normal");};
+$("modeRanked").onclick=function(){doMode("ranked");};
+$("btnUndo").onclick=undo;
+$("btnReset").onclick=doReset;
+$("abKnock").onclick=function(){doTeamAction("knock");};
+$("abDead").onclick=function(){doTeamAction("dead");};
+$("abRevive").onclick=function(){doTeamAction("revive");};
+$("abElim").onclick=function(){doEliminate(selected);};
+$("abUndo").onclick=undo;
+$("btnSound").onclick=function(){
+  soundOn=!soundOn; localStorage.setItem(LS_SOUND,soundOn?"1":"0");
+  $("btnSound").textContent=soundOn?"🔊":"🔇"; if(soundOn) SFX.click();
+};
+$("btnSound").textContent=soundOn?"🔊":"🔇";
+$("btnCopy").onclick=function(){
+  var url=location.href.split("?")[0]+"?room="+room;
+  if(navigator.clipboard) navigator.clipboard.writeText(url).then(
+    function(){toast("링크 복사 완료: "+url);},
+    function(){toast(url);});
+  else toast(url);
+};
+$("btnRoom").onclick=function(){
+  var code=prompt("방 코드를 입력하세요 (같은 코드를 쓰는 사람끼리 동기화됩니다)",room);
+  if(!code) return;
+  code=code.toUpperCase().replace(/[^A-Z0-9]/g,"").slice(0,8);
+  if(code.length<2){ toast("방 코드는 2자 이상이어야 해요"); return; }
+  location.search="?room="+code;
+};
+
+/* Wake Lock */
+var wakeLock=null;
+$("btnWake").onclick=async function(){
+  if(wakeLock){ try{await wakeLock.release();}catch(e){} wakeLock=null;
+    $("btnWake").className=""; toast("화면 유지 끔"); return; }
+  if(!("wakeLock" in navigator)){ toast("이 브라우저는 화면 유지를 지원하지 않아요"); return; }
+  try{ wakeLock=await navigator.wakeLock.request("screen");
+    $("btnWake").className="on"; toast("화면 유지 켬");
+    wakeLock.addEventListener("release",function(){wakeLock=null;$("btnWake").className="";});
+  }catch(e){ toast("화면 유지 실패: "+e.message); }
+};
+
+/* ---------- 레이아웃 PC / 아이패드 ---------- */
+function setLayout(lay,save){
+  document.body.className = lay==="ipad" ? "ipad" : "pc";
+  $("layPc").className = lay==="pc"?"on":"";
+  $("layIpad").className = lay==="ipad"?"on":"";
+  if(save) localStorage.setItem(LS_LAYOUT,lay);
+}
+$("layPc").onclick=function(){setLayout("pc",true);};
+$("layIpad").onclick=function(){setLayout("ipad",true);};
+(function(){
+  var saved=localStorage.getItem(LS_LAYOUT);
+  if(saved==="pc"||saved==="ipad") setLayout(saved,false);
+  else setLayout((window.innerWidth<=1180||"ontouchstart" in window&&window.innerWidth<=1366)
+    ?"ipad":"pc",false);
+})();
+
+/* ---------- 단축키 ---------- */
+var listeningAction=null;
+function keyName(k){
+  var map={" ":"Space","arrowup":"↑","arrowdown":"↓","arrowleft":"←","arrowright":"→",
+           "escape":"Esc","enter":"Enter","tab":"Tab"};
+  return map[k] || (k.length===1?k.toUpperCase():k);
+}
+function renderKeyList(){
+  $("keyList").innerHTML=KEY_ACTIONS.map(function(a){
+    var listening=listeningAction===a.id;
+    return '<div class="krow"><div class="klab">'+a.label+'</div>'+
+      '<button class="kbtn'+(listening?" listening":"")+'" data-keyact="'+a.id+'">'+
+      (listening?"키 입력…":keyName(keybinds[a.id]))+'</button></div>';
+  }).join("");
+}
+$("keyList").addEventListener("click",function(ev){
+  var b=ev.target.closest("[data-keyact]"); if(!b) return;
+  listeningAction=b.dataset.keyact; $("keyWarn").textContent=""; renderKeyList();
+});
+$("btnSettings").onclick=function(){ renderKeyList();
+  $("settingsModal").classList.add("open"); };
+$("btnSettingsClose").onclick=function(){ listeningAction=null;
+  $("settingsModal").classList.remove("open"); };
+$("settingsModal").addEventListener("click",function(ev){
+  if(ev.target===this){ listeningAction=null; this.classList.remove("open"); }});
+$("btnKeyReset").onclick=function(){
+  keybinds=defaultKeybinds(); listeningAction=null;
+  localStorage.setItem(LS_KEYS,JSON.stringify(keybinds));
+  $("keyWarn").textContent=""; renderKeyList(); toast("단축키 기본값 복원");
+};
+$("reviveSel").onchange=function(){
+  snapshot(); state.reviveSec=+this.value; commit("소생 예상 시간 "+state.reviveSec+"초");
+};
+document.addEventListener("keydown",function(ev){
+  var key=ev.key.toLowerCase();
+  if(listeningAction){
+    ev.preventDefault();
+    if(key==="escape"){ listeningAction=null; renderKeyList(); return; }
+    var conflict=keyConflict(keybinds,listeningAction,key);
+    if(conflict){
+      var lab=KEY_ACTIONS.filter(function(a){return a.id===conflict;})[0].label;
+      $("keyWarn").textContent="⚠ '"+keyName(key)+"' 키는 이미 ["+lab+"]에 사용 중이에요.";
+      return;
+    }
+    keybinds[listeningAction]=key; listeningAction=null;
+    localStorage.setItem(LS_KEYS,JSON.stringify(keybinds));
+    $("keyWarn").textContent=""; renderKeyList();
+    return;
+  }
+  var tag=(ev.target.tagName||"").toLowerCase();
+  if(tag==="input"||tag==="textarea"||tag==="select"||ev.target.isContentEditable) return;
+  if(ev.ctrlKey||ev.metaKey||ev.altKey) return;
+  var action=null;
+  for(var id in keybinds) if(keybinds[id]===key){ action=id; break; }
+  if(!action) return;
+  ev.preventDefault();
+  if(action==="prevTeam") moveSelection(-1);
+  else if(action==="nextTeam") moveSelection(1);
+  else if(action==="knock"||action==="dead"||action==="revive") doTeamAction(action);
+  else if(action==="eliminate") doEliminate(selected);
+  else if(action==="undo") undo();
+  else if(action==="alivePlus") doTotal(1);
+  else if(action==="aliveMinus") doTotal(-1);
+});
+
+/* ---------- 확인 팝업 / 토스트 ---------- */
+var confirmCb=null;
+function confirmBox(title,text,cb){
+  $("confirmTitle").textContent=title; $("confirmText").textContent=text;
+  confirmCb=cb; $("confirmModal").classList.add("open");
+}
+$("confirmNo").onclick=function(){ $("confirmModal").classList.remove("open"); };
+$("confirmYes").onclick=function(){
+  $("confirmModal").classList.remove("open");
+  if(confirmCb) confirmCb(); confirmCb=null;
+};
+var toastTimer=null;
+function toast(msg){
+  var t=$("toast"); t.textContent=msg; t.style.display="block";
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(function(){t.style.display="none";},2600);
+}
+
+/* ---------- 시작 ---------- */
+setBadge(); render(); connectServer();
+</script>
+</body>
+</html>

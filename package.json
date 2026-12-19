@@ -1,0 +1,1 @@
+{"description":"PUBG 듀오/스쿼드 전황 보드 — 방 코드 실시간 동기화 서버 (의존성 없음)","engines":{"node":">=16"},"license":"MIT","main":"server.js","name":"pubg-tactical-board","scripts":{"start":"node server.js"},"version":"2.0.0"}
